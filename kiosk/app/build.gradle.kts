@@ -10,9 +10,11 @@ android {
     defaultConfig {
         applicationId = "com.homehub.kiosk"
         minSdk = 23 // Android 6, what most cheap photo frames run
-        targetSdk = 34
-        versionCode = 2
-        versionName = "1.1"
+        // Deliberately old. Apps that target Android 10 (29) or later may not switch Wi-Fi on or off or
+        // reconnect it, which the Wi-Fi watchdog depends on. Fine for an app that's sideloaded.
+        targetSdk = 28
+        versionCode = 3
+        versionName = "1.2"
     }
 
     // A fixed key checked into the repo so every CI build is signed the same way and a new APK

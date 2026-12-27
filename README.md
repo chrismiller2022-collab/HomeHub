@@ -36,7 +36,7 @@ browser), plus the same app on everyone's phone. It has:
   result, next game with kickoff time and TV channel, and **live scores on game day**. Data comes
   from ESPN's free public feed, no key needed.
 - Weather, a week and month calendar, and one shared, live copy for every screen. Changes on a
-  phone show on the frame within a minute.
+  phone show on the frame within 10 minutes, or as soon as someone touches it.
 
 It's built to run on the frames in
 [wesbos/photo-frame-dashboard](https://github.com/wesbos/photo-frame-dashboard). That repo is the
@@ -103,8 +103,8 @@ npm test            # recurrence rules, calendar parsing (DST, moved/cancelled e
 3. **Project Settings → API**: copy the **Project URL** and the **service_role** key (keep that
    one secret: it goes only into Vercel).
 
-Free Supabase projects pause after a week with no activity. The display checks in every minute,
-so it stays awake once the frame is up.
+Free Supabase projects pause after a week with no activity. With the frame up, changes to
+your lists keep it active.
 
 ### 2. Hosting: Vercel (free Hobby plan)
 
@@ -253,6 +253,8 @@ All routes need the header `x-hub-key: <ACCESS_KEY>` except `/api/health`, the T
 
 ```
 public/            the app (index.html, app.js, app.css) — no build step
+public/js/         its code, one file per screen; main.js starts it and decides when to refresh
+public/sw.js       keeps a copy on the device so it opens without Wi-Fi
 api/index.js       Vercel function; every /api/* route goes here
 lib/calendar.js    iCal fetch, recurrence expansion, time zones, de-duplication
 lib/schedule.js    to-do recurrence rules
@@ -261,13 +263,29 @@ lib/recipes.js     reads recipe links (schema.org Recipe data)
 lib/sports.js      team schedules, scores and records (ESPN public API)
 lib/agent.js       the meal-planning assistant (Claude API tool loop)
 lib/sms.js         Twilio: signature check, sending
-lib/store.js       Supabase or local JSON file storage
-lib/api.js         routes, validation, household key, parent PIN, stars
+lib/store.js       Neon, Supabase or local JSON file storage
+lib/cached-tables.js  answers repeat reads from a cache so the database can sleep
+lib/settings.js    cleaning and masking settings, parent PIN
+lib/stars.js       star totals
+lib/api.js         routes, to-do validation, household key
 supabase/schema.sql
 kiosk/             Android kiosk app for the frame (built by GitHub Actions)
 scripts/           local dev server and demo data
 docs/              device setup, screenshots
 ```
+
+## Working on the code
+
+- **Database use.** Neon bills for the time the database is awake, and each query keeps it up for 5
+  more minutes. So the server answers repeat reads from Vercel's Runtime Cache, and any write makes
+  the cached rows invalid. If you change data by hand (SQL), add `&fresh=1` to an `/api/state`
+  request or wait up to 6 hours. If stored rows change shape, bump the cache name in `api/index.js`.
+- **Repeating requests** belong in the `JOBS` table in `public/js/main.js`, which stays quiet at
+  night and in background tabs. Don't give them their own timer.
+- **New file in `public/js/`?** Add it to `FILES` in `public/sw.js` too (a test checks).
+- **Errors on the frame** are sent to the server and show in Vercel → Logs as `[screen]`. Each page
+  load also logs one line with the frame's browser version, screen size and kiosk app version.
+- **No `alert` or `confirm`** in the app: use `ask()` from `public/js/ui.js`.
 
 ## Ideas for later
 

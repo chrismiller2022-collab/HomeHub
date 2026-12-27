@@ -76,7 +76,7 @@ mismatch.
 ## Check it on the frame
 
 - [ ] Today, Calendar and To-dos all load; the clock and date are right.
-- [ ] Ticking off a to-do on the frame shows on your phone within a minute, and the other way round.
+- [ ] Ticking off a to-do on the frame shows on your phone the next time you open it, and the other way round after a touch.
 - [ ] Change an event in Google Calendar; it appears within ~10 minutes.
 - [ ] Night mode starts at the hour set in Settings, and a tap wakes it. The moon button sleeps it.
 - [ ] Brightness drops in the evening (with the kiosk app, the backlight itself dims).
@@ -93,5 +93,8 @@ won't load at all, the WebView version or the certificates (items 1–2) are the
 - Big touch targets; press and hold a to-do to edit it (there's no right-click or hover).
 - Kid-proof: the parent lock keeps edits, rewards and Settings behind the PIN.
 - Returns to Today after 3 idle minutes; reloads itself after midnight to pick up updates.
-- Shows the last calendar data and an "Offline" badge if Wi-Fi drops; recovers on its own.
+- Opens and shows the last data with an "Offline" badge if Wi-Fi drops, even after a restart;
+  recovers on its own. Tap the badge for Wi-Fi options.
+- The kiosk app (1.2 and later) reconnects Wi-Fi after a minute without it, and switches it off and
+  on every 5 minutes until it's back.
 - If the app fails to start (for example, right after a deploy), it reloads until it does.
