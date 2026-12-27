@@ -280,6 +280,8 @@ docs/              device setup, screenshots
   more minutes. So the server answers repeat reads from Vercel's Runtime Cache, and any write makes
   the cached rows invalid. If you change data by hand (SQL), add `&fresh=1` to an `/api/state`
   request or wait up to 6 hours. If stored rows change shape, bump the cache name in `api/index.js`.
+- **Times** shown to people come from `clock()` and `at()` in `public/js/util.js`, which follow the
+  time zone in Settings. Don't use a bare `new Date()`: the frame's own zone can't be trusted.
 - **Repeating requests** belong in the `JOBS` table in `public/js/main.js`, which stays quiet at
   night and in background tabs. Don't give them their own timer.
 - **New file in `public/js/`?** Add it to `FILES` in `public/sw.js` too (a test checks).

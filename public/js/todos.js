@@ -1,4 +1,4 @@
-import { $, $$, esc, fromYmd, today, DAYS, MONTHS, icon, inkOn } from './util.js';
+import { $, $$, esc, fromYmd, today, DAYS, MONTHS, icon, inkOn, clock } from './util.js';
 import { S, people, person, avatar, kids } from './state.js';
 import { api } from './api.js';
 import { loadState } from './data.js';
@@ -26,7 +26,7 @@ function todoRow(t) {
 
 // School days: before `morningUntil` the home screen shows the morning list, after it the rest.
 function slotWindow() {
-  var mu = S.settings && S.settings.morningUntil, n = new Date();
+  var mu = S.settings && S.settings.morningUntil, n = clock();
   if (!mu || n.getDay() === 0 || n.getDay() === 6) return null;
   return n.getHours() < mu ? 'morning' : 'later';
 }
@@ -167,7 +167,7 @@ function editTodo(existing) {
   t.slots = sch.slots ? sch.slots.slice() : t.slot ? [t.slot] : [];
   var draft = {
     type: sch.type, due: sch.due || '', every: sch.every || 1,
-    days: sch.days || [new Date().getDay()], day: sch.day || new Date().getDate(),
+    days: sch.days || [clock().getDay()], day: sch.day || clock().getDate(),
     start: sch.start || today(), until: sch.until || ''
   };
 

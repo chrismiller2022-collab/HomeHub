@@ -1,4 +1,4 @@
-import { $, esc, ymd, fromYmd, dayStart, addDays, sameDay, DAYS, MONTHS, fmtTime, fmtDur, icon, tint, inkOn } from './util.js';
+import { $, esc, ymd, fromYmd, dayStart, addDays, sameDay, DAYS, MONTHS, fmtTime, fmtDur, icon, tint, inkOn, clock, at } from './util.js';
 import { S, person, calendars, calById, evColor, evPeople, avatar, eventsOn, weekStart } from './state.js';
 import { loadEvents } from './data.js';
 import { sheet } from './ui.js';
@@ -13,7 +13,7 @@ function allDayChips(list) {
 }
 
 function evCard(ev, now) {
-  var a = new Date(ev.start), b = new Date(ev.end), c = evColor(ev);
+  var a = at(ev.start), b = at(ev.end), c = evColor(ev);
   var past = b <= now, live = a <= now && b > now;
   var who = evPeople(ev).map(function (id) { return avatar(person(id), 26); }).join('');
   var meta = [];
@@ -26,13 +26,13 @@ function evCard(ev, now) {
 }
 
 function agenda(day, compact) {
-  var now = new Date(), on = eventsOn(day);
+  var now = clock(), on = eventsOn(day);
   if (!on.timed.length && !on.allDay.length) return '<div class="empty">' + (compact ? 'Nothing yet' : 'Nothing on the calendar') + '</div>';
   var html = allDayChips(on.allDay), placedNow = false;
   var timed = compact ? on.timed.slice(0, 4) : on.timed;
   html += '<div class="agenda">';
   timed.forEach(function (ev) {
-    if (!compact && sameDay(day, now) && !placedNow && new Date(ev.start) > now) {
+    if (!compact && sameDay(day, now) && !placedNow && at(ev.start) > now) {
       html += '<div class="now-line">' + fmtTime(now) + '</div>';
       placedNow = true;
     }
@@ -45,7 +45,7 @@ function agenda(day, compact) {
 function pill(ev) {
   var c = evColor(ev);
   if (ev.allDay) return '<button class="pill pill--allday" data-ev="' + ev.id + '" style="--c:' + c + ';color:' + inkOn(c) + '"><b>' + esc(ev.title) + '</b></button>';
-  var a = new Date(ev.start);
+  var a = at(ev.start);
   return '<button class="pill" data-ev="' + ev.id + '" style="--c:' + c + ';--cl:' + tint(c, 0.85) + '"><b>' + esc(ev.title) + '</b><small>' + fmtTime(a, true) +
     (ev.location ? ' · ' + esc(ev.location) : '') + '</small></button>';
 }
@@ -59,7 +59,7 @@ function renderCalendar() {
     grid = '<div class="week">';
     for (var i = 0; i < 7; i++) {
       var d = addDays(ws, i), on = eventsOn(d);
-      grid += '<div class="wday' + (sameDay(d, new Date()) ? ' is-today' : '') + '"><div class="wday-head"><small>' + DAYS[d.getDay()].slice(0, 3) + '</small><b>' + d.getDate() + '</b></div>' +
+      grid += '<div class="wday' + (sameDay(d, clock()) ? ' is-today' : '') + '"><div class="wday-head"><small>' + DAYS[d.getDay()].slice(0, 3) + '</small><b>' + d.getDate() + '</b></div>' +
         on.allDay.map(pill).join('') + on.timed.map(pill).join('') + '</div>';
     }
     grid += '</div>';
@@ -71,7 +71,7 @@ function renderCalendar() {
     for (var j = 0; j < 42; j++) {
       var md = addDays(gs, j), mon = eventsOn(md), list = mon.allDay.concat(mon.timed);
       if (j === 35 && md.getMonth() !== a.getMonth()) break;
-      grid += '<button class="mday' + (md.getMonth() !== a.getMonth() ? ' is-other' : '') + (sameDay(md, new Date()) ? ' is-today' : '') + '" data-day="' + ymd(md) + '">' +
+      grid += '<button class="mday' + (md.getMonth() !== a.getMonth() ? ' is-other' : '') + (sameDay(md, clock()) ? ' is-today' : '') + '" data-day="' + ymd(md) + '">' +
         '<span class="mday-num">' + md.getDate() + '</span>' + list.slice(0, 3).map(function (ev) {
           var c = evColor(ev);
           return ev.allDay ? '<span class="mpill mpill--allday" style="--c:' + c + ';color:' + inkOn(c) + '">' + esc(ev.title) + '</span>' :
@@ -97,7 +97,7 @@ function renderCalendar() {
 }
 
 function stepCalendar(n) {
-  if (n === 0) S.calAnchor = dayStart(new Date());
+  if (n === 0) S.calAnchor = dayStart(clock());
   else if (S.calMode === 'week') S.calAnchor = addDays(S.calAnchor, 7 * n);
   else S.calAnchor = new Date(S.calAnchor.getFullYear(), S.calAnchor.getMonth() + n, 1);
   render();
@@ -112,7 +112,7 @@ function showEvent(id) {
     var s = fromYmd(ev.start), e = addDays(fromYmd(ev.end), -1);
     when = DAYS[s.getDay()] + ', ' + MONTHS[s.getMonth()] + ' ' + s.getDate() + (ymd(s) !== ymd(e) ? ' – ' + DAYS[e.getDay()] + ', ' + MONTHS[e.getMonth()] + ' ' + e.getDate() : '') + ' · All day';
   } else {
-    var a = new Date(ev.start), b = new Date(ev.end);
+    var a = at(ev.start), b = at(ev.end);
     when = DAYS[a.getDay()] + ', ' + MONTHS[a.getMonth()] + ' ' + a.getDate() + ' · ' + fmtTime(a) + ' – ' + fmtTime(b);
   }
   sheet('<div class="label">' + ev.cals.map(function (c) { return '<i class="dot" style="background:' + calById(c).color + '"></i> ' + esc(calById(c).name); }).join(' &nbsp; ') + '</div>' +

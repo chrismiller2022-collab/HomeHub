@@ -1,4 +1,4 @@
-import { $, $$, esc, store, fromYmd, dayStart, addDays, today, icon } from './util.js';
+import { $, $$, esc, store, fromYmd, dayStart, addDays, today, icon, clock } from './util.js';
 import { S, isNightHour } from './state.js';
 import { api } from './api.js';
 import { restore, loadState, refreshAll, loadEvents, loadWeather, loadSports, loadWeekMeals, loadMeals } from './data.js';
@@ -53,7 +53,7 @@ document.addEventListener('click', function (e) {
   if (b.dataset.meal) return showMeal(b.dataset.meal);
   if (b.dataset.mealAdd) { var mp = b.dataset.mealAdd.split('|'); return guard(function () { editMeal(null, { date: mp[0], slot: mp[1] }); }); }
   if (b.dataset.mealStep != null) {
-    S.mealAnchor = +b.dataset.mealStep === 0 ? dayStart(new Date()) : addDays(S.mealAnchor, 7 * +b.dataset.mealStep);
+    S.mealAnchor = +b.dataset.mealStep === 0 ? dayStart(clock()) : addDays(S.mealAnchor, 7 * +b.dataset.mealStep);
     S.meals = null;
     return renderMeals();
   }
@@ -166,7 +166,7 @@ function tick() {
   updateNight();
   // Wander back to Today after a few idle minutes (not while editing settings or a sheet is open).
   if (S.view !== 'today' && S.view !== 'settings' && Date.now() - S.lastTouch > 3 * MIN && !$('#sheetLayer').classList.contains('is-on')) {
-    S.calAnchor = dayStart(new Date());
+    S.calAnchor = dayStart(clock());
     go('today');
   }
   if (today() !== lastDay) {

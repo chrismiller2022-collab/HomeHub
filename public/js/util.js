@@ -69,7 +69,41 @@ function inkOn(hex) {
 }
 
 // ================================================================ data loading
-function today() { return ymd(new Date()); }
+// ------------------------------------------------------------------ the household's clock
+// Everything shown uses the time zone in Settings, not the device's: photo frames reset theirs (the
+// Frameo app puts it back to London). clock() and at() give a Date whose getHours(), getDate() and
+// so on read as household time. Use them for anything shown or compared by day; use Date.now() for
+// measuring how long something took.
+var zone = null, zoneFormat = null, offsets = {};
+function setZone(tz) { // true if that changed anything
+  if (!tz || tz === zone) return false;
+  try {
+    zoneFormat = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' });
+  } catch (e) { return false; } // a zone this browser doesn't know: keep what we have
+  zone = tz;
+  offsets = {};
+  return true;
+}
+// Worked out once per quarter hour, the finest step any zone changes on: formatting is slow on a frame.
+function zoneOffset(t) {
+  var q = Math.floor(t / 9e5);
+  if (offsets[q] === undefined) {
+    var p = {};
+    zoneFormat.formatToParts(new Date(q * 9e5)).forEach(function (x) { p[x.type] = +x.value; });
+    offsets[q] = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - q * 9e5;
+  }
+  return offsets[q];
+}
+function at(when) {
+  var d = new Date(when), t = +d;
+  if (!zoneFormat || isNaN(t)) return d;
+  var u = new Date(t + zoneOffset(t));
+  return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate(), u.getUTCHours(), u.getUTCMinutes(), u.getUTCSeconds());
+}
+function clock() { return at(Date.now()); }
+setZone(((store('state') || {}).settings || {}).timezone);
+
+function today() { return ymd(clock()); }
 var SHORT_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export { $, $$, esc, store, pad, ymd, fromYmd, dayStart, addDays, sameDay, DAYS, MONTHS, fmtTime, fmtDur, ICONS, icon, tint, inkOn, today, SHORT_DAYS };
+export { setZone, at, clock, $, $$, esc, store, pad, ymd, fromYmd, dayStart, addDays, sameDay, DAYS, MONTHS, fmtTime, fmtDur, ICONS, icon, tint, inkOn, today, SHORT_DAYS };

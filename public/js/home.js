@@ -1,4 +1,4 @@
-import { $, esc, ymd, fromYmd, dayStart, addDays, today, DAYS, MONTHS, SHORT_DAYS, fmtTime, icon, inkOn } from './util.js';
+import { $, esc, ymd, fromYmd, dayStart, addDays, today, DAYS, MONTHS, SHORT_DAYS, fmtTime, icon, inkOn, clock, at } from './util.js';
 import { S, evColor, avatar, eventsOn, kids, mealSlots } from './state.js';
 import { WX, weatherBlock, hourlyChart, forecastBlock } from './weather.js';
 import { gameWhen, logoImg, sportsTile, sportsCompact } from './sports.js';
@@ -7,7 +7,7 @@ import { agenda } from './calendar.js';
 
 function renderToday() {
   if (S.homeMode === 'week') return renderWeekHome();
-  var now = new Date(), tom = addDays(dayStart(now), 1);
+  var now = clock(), tom = addDays(dayStart(now), 1);
   var el = $('#view-today');
   el.innerHTML =
     '<div class="head"><div class="today-date"><div class="label">' + esc(S.settings.familyName) + '</div>' +
@@ -36,7 +36,7 @@ function todayMealsCard() {
 // A few things worth knowing in the next `days` days: chores that aren't everyday, overdue
 // to-dos, birthdays, rain, game days, grocery-order day.
 function headsUp(days) {
-  var items = [], now = new Date(), t0 = dayStart(now);
+  var items = [], now = clock(), t0 = dayStart(now);
   function rel(d) {
     var n = Math.round((dayStart(d) - t0) / 864e5);
     return n === 0 ? (now.getHours() >= 15 ? 'tonight' : 'today') : n === 1 ? 'tomorrow' : DAYS[d.getDay()];
@@ -62,7 +62,7 @@ function headsUp(days) {
     if (!gm) return;
     var w = gameWhen(gm);
     if (t.live) items.unshift({ icon: '🏈', text: t.team.short + ' ' + gm.us + '–' + gm.them, when: 'LIVE', hot: true });
-    else if (w.days < days) items.push({ icon: '🏈', text: t.team.short + (gm.home ? ' vs ' : ' at ') + gm.opponent.name, when: (w.days === 0 ? 'today' : w.day) + (gm.timeKnown ? ' ' + fmtTime(new Date(gm.date), true) : '') });
+    else if (w.days < days) items.push({ icon: '🏈', text: t.team.short + (gm.home ? ' vs ' : ' at ') + gm.opponent.name, when: (w.days === 0 ? 'today' : w.day) + (gm.timeKnown ? ' ' + fmtTime(at(gm.date), true) : '') });
   });
   var wx = S.weather && S.weather.daily;
   if (wx) {
@@ -83,7 +83,7 @@ function headsUpStrip(days, max) {
 
 // ---------------------------------------------------------------- Home: week view
 function greeting() {
-  var h = new Date().getHours();
+  var h = clock().getHours();
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 function homeToggle() {
@@ -91,7 +91,7 @@ function homeToggle() {
     '<button data-home-mode="week" class="' + (S.homeMode === 'week' ? 'is-on' : '') + '">Week</button></div>';
 }
 function renderWeekHome() {
-  var now = new Date(), t0 = dayStart(now), end = addDays(t0, 6);
+  var now = clock(), t0 = dayStart(now), end = addDays(t0, 6);
   var evCount = 0, mealCount = 0, wx = S.weather && S.weather.daily;
   var cols = '';
   for (var i = 0; i < 7; i++) {
@@ -102,15 +102,15 @@ function renderWeekHome() {
     var w = wx ? wx.time.indexOf(key) : -1;
     var games = (S.sports || []).map(function (t) {
       var g = t.live || t.next;
-      if (!g || ymd(new Date(g.date)) !== key) return '';
+      if (!g || ymd(at(g.date)) !== key) return '';
       return '<div class="g-game">' + logoImg(t.team.logo, 16, 'chip-logo') + esc(t.team.abbr || t.team.short) + (g.home ? ' vs ' : ' at ') + esc(g.opponent.abbr || g.opponent.name) +
-        (g.state === 'in' ? ' · LIVE' : g.timeKnown ? ' · ' + fmtTime(new Date(g.date), true) : '') + '</div>';
+        (g.state === 'in' ? ' · LIVE' : g.timeKnown ? ' · ' + fmtTime(at(g.date), true) : '') + '</div>';
     }).filter(Boolean);
     var list = games.concat(on.allDay.map(function (ev) {
       var c = evColor(ev);
       return '<div class="g-all" style="background:' + c + ';color:' + inkOn(c) + '">' + esc(ev.title) + '</div>';
     })).concat(on.timed.map(function (ev) {
-      return '<div class="g-ev"><i class="dot" style="background:' + evColor(ev) + '"></i><span>' + fmtTime(new Date(ev.start), true) + '</span> ' + esc(ev.title) + '</div>';
+      return '<div class="g-ev"><i class="dot" style="background:' + evColor(ev) + '"></i><span>' + fmtTime(at(ev.start), true) + '</span> ' + esc(ev.title) + '</div>';
     }));
     cols += '<button class="g-day' + (i === 0 ? ' is-today' : '') + '" data-glance="' + key + '"><div class="g-head"><small>' + (i === 0 ? 'Today' : SHORT_DAYS[d.getDay()]) + '</small><b>' + d.getDate() + '</b>' +
       (w > -1 ? '<span class="g-wx">' + (WX[wx.weather_code[w]] || ['🌡️'])[0] + ' ' + Math.round(wx.temperature_2m_max[w]) + '°</span>' : '') + '</div>' +
