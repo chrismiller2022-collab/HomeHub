@@ -1,4 +1,4 @@
-import { $, $$, DAYS, fmtTime } from './util.js';
+import { $, $$, DAYS, fmtTime, clock } from './util.js';
 import { S } from './state.js';
 import { loadEvents } from './data.js';
 import { renderWeather } from './weather.js';
@@ -24,7 +24,7 @@ function render() {
 }
 
 function renderClock() {
-  var n = new Date();
+  var n = clock();
   $('#railClock').innerHTML = fmtTime(n).replace(/ (AM|PM)/, '') + '<small>' + DAYS[n.getDay()].slice(0, 3) + ' ' + n.getDate() + '</small>';
 }
 

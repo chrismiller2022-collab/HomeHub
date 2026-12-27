@@ -1,8 +1,8 @@
-import { esc, dayStart, DAYS, MONTHS, SHORT_DAYS, fmtTime } from './util.js';
+import { esc, dayStart, DAYS, MONTHS, SHORT_DAYS, fmtTime, clock, at } from './util.js';
 import { S } from './state.js';
 
 function gameWhen(g) {
-  var d = new Date(g.date), t = dayStart(new Date()), days = Math.round((dayStart(d) - t) / 864e5);
+  var d = at(g.date), t = dayStart(clock()), days = Math.round((dayStart(d) - t) / 864e5);
   var day = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days < 7 ? DAYS[d.getDay()] : SHORT_DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate();
   return { day: day, time: g.timeKnown ? fmtTime(d) : 'Time TBD', days: days };
 }

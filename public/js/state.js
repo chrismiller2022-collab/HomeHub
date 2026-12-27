@@ -1,4 +1,4 @@
-import { esc, store, ymd, dayStart, addDays, inkOn } from './util.js';
+import { esc, store, ymd, dayStart, addDays, inkOn, clock, at } from './util.js';
 
 // ================================================================ state
 var S = {
@@ -11,12 +11,12 @@ var S = {
   feedStatus: [],
   weather: null,
   calMode: store('calMode') || 'week',
-  calAnchor: dayStart(new Date()),
+  calAnchor: dayStart(clock()),
   hiddenCals: store('hiddenCals') || {},
   todoMode: 'today',
   meals: null,
   groceries: null,
-  mealAnchor: dayStart(new Date()),
+  mealAnchor: dayStart(clock()),
   starDetail: {},
   todayMeals: [],
   groceryCount: 0,
@@ -67,11 +67,11 @@ function eventsOn(day) {
     if (ev.allDay) {
       if (ev.start <= key && ev.end > key) all.push(ev);
     } else {
-      var a = new Date(ev.start), b = new Date(ev.end);
+      var a = at(ev.start), b = at(ev.end);
       if (a < e && (b > s || (+a === +b && a >= s))) timed.push(ev);
     }
   });
-  timed.sort(function (x, y) { return new Date(x.start) - new Date(y.start); });
+  timed.sort(function (x, y) { return at(x.start) - at(y.start); });
   return { allDay: all, timed: timed };
 }
 
@@ -96,7 +96,7 @@ function mealWeekStart() { return weekStart(S.mealAnchor); }
 // ================================================================ wall-display behaviour
 function isNightHour() {
   if (!S.settings) return false;
-  var h = new Date().getHours(), a = S.settings.nightStart, b = S.settings.nightEnd;
+  var h = clock().getHours(), a = S.settings.nightStart, b = S.settings.nightEnd;
   if (a === b) return false;
   return a < b ? h >= a && h < b : h >= a || h < b;
 }

@@ -46,5 +46,9 @@ kiosk APK with `adb install` and make it the home app.
   have their own offline screen.
 - It dropped off Wi-Fi (last regular contact 2026-12-14 07:20 UTC) and never rejoined. Fixed by hand:
   two-finger hold → Exit to Android → Wi-Fi off and on → restart.
-- To do: install kiosk 1.2 from Releases → kiosk-latest (`adb install -r homehub-kiosk.apk`), which
-  repairs Wi-Fi by itself.
+- Wi-Fi ADB works: `adb connect <frame's address>:5555` (192.168.1.192 that day; port stays open after
+  a restart). No USB needed. Device is a FRAME156, RK3326, Android 8.1, WebView 106, 1920x1080, 2 GB.
+- Kiosk 1.2 installed that way with `adb install -r homehub-kiosk.apk`.
+- **Installing the kiosk resets the frame's time zone to Europe/London**: Android opens the Frameo app
+  as the home screen for a moment, and Frameo sets its own default. Home Hub ignores the frame's
+  zone and uses the one in Settings. ADB isn't allowed to change it; Android's settings can.

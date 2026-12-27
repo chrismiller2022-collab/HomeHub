@@ -1,4 +1,4 @@
-import { $, $$, esc, store, ymd, fromYmd, addDays, sameDay, today, DAYS, MONTHS, icon } from './util.js';
+import { $, $$, esc, store, ymd, fromYmd, addDays, sameDay, today, DAYS, MONTHS, icon, clock } from './util.js';
 import { S, MEAL_SLOTS, mealSlots, mealWeekStart } from './state.js';
 import { api } from './api.js';
 import { loadState, loadMeals } from './data.js';
@@ -17,7 +17,7 @@ function renderMeals() {
   var rows = '';
   for (var i = 0; i < 7; i++) {
     var d = addDays(a, i), key = ymd(d);
-    rows += '<div class="meal-day' + (sameDay(d, new Date()) ? ' is-today' : '') + '"><div class="meal-date"><small>' + DAYS[d.getDay()].slice(0, 3) + '</small><b>' + d.getDate() + '</b></div>' +
+    rows += '<div class="meal-day' + (sameDay(d, clock()) ? ' is-today' : '') + '"><div class="meal-date"><small>' + DAYS[d.getDay()].slice(0, 3) + '</small><b>' + d.getDate() + '</b></div>' +
       '<div class="meal-slots" style="grid-template-columns:repeat(' + slots.length + ',minmax(0,1fr))">' + slots.map(function (s) {
         var list = S.meals.filter(function (m) { return m.date === key && m.slot === s[0]; });
         return '<div class="meal-cell">' + (slots.length > 1 ? '<span class="label">' + s[1] + '</span>' : '') +

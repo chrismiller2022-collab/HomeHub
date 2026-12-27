@@ -1,4 +1,4 @@
-import { $, DAYS, MONTHS, fmtTime } from './util.js';
+import { $, DAYS, MONTHS, fmtTime, clock } from './util.js';
 import { S, isNightHour } from './state.js';
 import { sheet } from './ui.js';
 
@@ -8,7 +8,7 @@ var native = window.HomeHubNative || null;
 function brightnessNow() {
   var b = (S.settings && S.settings.brightness) || { mode: 'off' };
   if (b.mode === 'off') return 100;
-  var h = new Date().getHours();
+  var h = clock().getHours();
   if (isNightHour()) return b.night;
   return h >= b.eveningStart ? b.evening : b.day;
 }
@@ -42,7 +42,7 @@ function updateNight() {
   night.classList.toggle('is-on', on);
   night.classList.toggle('is-clock', on && style === 'clock');
   if (on && style === 'clock') {
-    var n = new Date();
+    var n = clock();
     night.innerHTML = '<div class="night-clock"><b>' + fmtTime(n).replace(/ (AM|PM)/, '') + '</b><span>' + DAYS[n.getDay()] + ', ' + MONTHS[n.getMonth()] + ' ' + n.getDate() + '</span></div>';
   } else if (!on) night.innerHTML = '';
   applyBrightness();

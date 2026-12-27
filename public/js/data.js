@@ -1,4 +1,4 @@
-import { esc, store, ymd, dayStart, addDays, today } from './util.js';
+import { setZone, esc, store, ymd, dayStart, addDays, today, clock } from './util.js';
 import { S, person, mealSlots, mealWeekStart } from './state.js';
 import { api } from './api.js';
 import { celebrate } from './celebrate.js';
@@ -10,6 +10,7 @@ import { repaint } from './render.js';
 // starts without Wi-Fi.
 function applyState(d) {
   S.settings = d.settings;
+  if (setZone(d.settings.timezone)) S.calAnchor = S.mealAnchor = dayStart(clock());
   S.tasks = d.date === today() ? d.tasks : []; // yesterday's ticks would be misleading
   S.stars = d.stars || {};
   S.starDetail = d.starDetail || {};
@@ -27,6 +28,7 @@ function loadState() {
   return api('GET', '/api/state?date=' + today()).then(function (d) {
     var first = !S.synced, before = S.starDetail;
     applyState(d);
+    if (d.date !== today()) return loadState(); // asked before knowing the household's time zone, or at midnight
     S.synced = true;
     store('state', d);
     // Daily star goal just reached by a kid: a bigger celebration.
@@ -53,7 +55,7 @@ function refreshAll() {
 function wantedRange() {
   var a = S.calMode === 'month' ? new Date(S.calAnchor.getFullYear(), S.calAnchor.getMonth(), 1) : S.calAnchor;
   var from = addDays(dayStart(a), -10), to = addDays(dayStart(a), 45);
-  var t = dayStart(new Date());
+  var t = dayStart(clock());
   if (t < from) from = addDays(t, -1);
   if (addDays(t, 8) > to) to = addDays(t, 9);
   return { from: from, to: to };
@@ -95,7 +97,7 @@ function loadSports() {
   });
 }
 function loadWeekMeals() {
-  var t0 = dayStart(new Date());
+  var t0 = dayStart(clock());
   return api('GET', '/api/meals?from=' + ymd(t0) + '&to=' + ymd(addDays(t0, 6))).then(function (d) {
     S.weekMeals = d.meals.filter(function (m) { return m.slot === 'dinner' || mealSlots().length === 1 && m.slot === mealSlots()[0][0]; });
     if (S.view === 'today' && S.homeMode === 'week') repaint();
