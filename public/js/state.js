@@ -1,8 +1,9 @@
 import { esc, store, ymd, dayStart, addDays, inkOn, clock, at } from './util.js';
 
 // ================================================================ state
+var HOME = 'calendar'; // the view the screen opens on and goes back to
 var S = {
-  view: 'today',
+  view: HOME,
   settings: null,
   tasks: [],
   stars: {},
@@ -10,7 +11,7 @@ var S = {
   eventsRange: null,
   feedStatus: [],
   weather: null,
-  calMode: store('calMode') || 'week',
+  calMode: homeCalMode(),
   calAnchor: dayStart(clock()),
   hiddenCals: store('hiddenCals') || {},
   todoMode: 'today',
@@ -33,6 +34,9 @@ var S = {
   locked: false, // showing the household-key box
   pointerDown: false
 };
+
+// The calendar this screen normally shows. Tapping a day opens its week without changing this.
+function homeCalMode() { return store('calMode') || (window.innerWidth > 820 ? 'month' : 'week'); }
 
 // ================================================================ people & calendars
 function people() { return (S.settings && S.settings.people) || []; }
@@ -101,4 +105,4 @@ function isNightHour() {
   return a < b ? h >= a && h < b : h >= a || h < b;
 }
 
-export { S, people, person, calendars, calById, evColor, evPeople, avatar, visibleEvents, eventsOn, weekStart, kids, MEAL_SLOTS, mealSlots, mealWeekStart, isNightHour };
+export { HOME, S, homeCalMode, people, person, calendars, calById, evColor, evPeople, avatar, visibleEvents, eventsOn, weekStart, kids, MEAL_SLOTS, mealSlots, mealWeekStart, isNightHour };

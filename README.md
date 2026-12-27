@@ -202,13 +202,14 @@ option).
 
 ## Using it
 
+- **Calendar** is the home screen: it opens here and comes back here. Week and month views; it
+  remembers which you last picked. Tap a month day to jump to its week. The chips at the top hide or
+  show calendars on this screen only.
 - **Today**: switch between **Day** and **Week** at the top. Day shows tonight's dinner, the
   day's events and to-dos, weather, and this week's games. Week shows the tiles: tap a day to open
   it in the calendar. Tap an event for details.
   Tap the circle to tick off a to-do; you can undo from the toast. "Anyone" to-dos ask who did it,
   so the right kid gets the stars.
-- **Calendar**: week and month views. Tap a month day to jump to its week. The chips at the top
-  hide or show calendars on this screen only.
 - **To-dos**: **Add to-do** to create one. **Press and hold** a to-do to edit or delete it. **All**
   lists everything, including repeating to-dos that aren't due today. **Stars** shows each kid's
   stars and rewards; **Redeem** spends them.
@@ -223,7 +224,7 @@ option).
   screen can be locked with "Lock this screen". Once the PIN is entered, the screen stays unlocked
   for 5 minutes.
 - **Sleep**: the moon in the sidebar sleeps the screen; a tap wakes it. At night it sleeps on its
-  own (dim, or a dim clock), and it returns to Today after 3 idle minutes. It also reloads itself
+  own (dim, or a dim clock), and it returns to the calendar after 3 idle minutes. It also reloads itself
   each night to pick up updates, and keeps showing the last data if Wi-Fi drops.
 
 ## How to-dos repeat

@@ -144,15 +144,20 @@ h1, h2, h3, p { margin: 0; }
 .manage-row:last-child { border-bottom: 0; }
 
 /* ------------------------------------------------------------------ calendar */
+/* Fills the screen: the grid takes the height that's left, and scrolls only if it can't fit. */
+#view-calendar.is-on { display: flex; flex-direction: column; }
+#view-calendar > * { flex: none; }
+#view-calendar > .week, #view-calendar > .month { flex: 1 0 auto; }
 .cal-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
 .cal-head h1 { font-size: 34px; font-weight: 700; margin-right: auto; }
 .icon-btn { width: 52px; height: 52px; border-radius: 50%; background: var(--panel); box-shadow: var(--shadow); display: inline-flex; align-items: center; justify-content: center; }
-.cal-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+/* On a row of its own, or beside the title where there's room (see "big wall screens"). */
+.cal-filters { display: flex; gap: 8px; flex-wrap: wrap; order: 1; flex-basis: 100%; }
 .cal-filter { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--panel); box-shadow: var(--shadow); font-weight: 600; font-size: 15px; }
 .cal-filter.is-off { opacity: 0.4; box-shadow: none; }
 
 .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
-.wday { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); min-height: 520px; padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+.wday { background: var(--panel); border-radius: 16px; box-shadow: var(--shadow); padding: 10px 8px; display: flex; flex-direction: column; gap: 6px; }
 .wday.is-today { box-shadow: 0 0 0 3px var(--ink), var(--shadow); }
 .wday-head { text-align: center; padding-bottom: 6px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
 .wday-head small { display: block; font-size: 13px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.08em; }
@@ -163,15 +168,34 @@ h1, h2, h3, p { margin: 0; }
 .pill--allday { background: var(--c); color: #fff; border-left: 0; font-weight: 600; }
 .pill--allday b { font-weight: 600; }
 
-.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.month { --line-h: 20px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto; grid-auto-rows: minmax(84px, 1fr); gap: 6px; }
 .month-dow { text-align: center; font-size: 13px; font-weight: 700; color: var(--ink-3); text-transform: uppercase; letter-spacing: 0.08em; padding: 4px 0; }
-.mday { background: var(--panel); border-radius: 12px; min-height: 104px; padding: 6px; text-align: left; display: flex; flex-direction: column; gap: 3px; overflow: hidden; }
+.mday { background: var(--panel); border-radius: 12px; padding: 5px 6px; text-align: left; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+/* Every line is exactly --line-h tall; fitMonth() counts on it. Height 0 so events never stretch a row. */
+.mday-list { display: block; width: 100%; flex: 1 1 0; height: 0; min-height: 0; overflow: hidden; font-size: 13px; line-height: var(--line-h); }
 .mday.is-other { opacity: 0.45; }
 .mday.is-today { box-shadow: 0 0 0 3px var(--ink); }
 .mday-num { font-weight: 700; font-size: 16px; }
-.mpill { display: flex; align-items: center; gap: 5px; font-size: 12.5px; white-space: nowrap; overflow: hidden; }
-.mpill--allday { background: var(--c); color: #fff; border-radius: 6px; padding: 1px 6px; }
-.mmore { font-size: 12px; color: var(--ink-3); font-weight: 600; }
+.mpill { display: flex; align-items: center; gap: 5px; height: var(--line-h); white-space: nowrap; overflow: hidden; }
+.mpill .dot { flex: none; }
+.mpill .dot + span { overflow: hidden; text-overflow: ellipsis; }
+.mpill--allday { display: block; height: calc(var(--line-h) - 2px); margin-bottom: 2px; line-height: calc(var(--line-h) - 2px); background: var(--c); color: #fff; border-radius: 6px; padding: 0 6px; text-overflow: ellipsis; }
+.mmore { display: block; color: var(--ink-3); font-weight: 600; }
+
+/* Big wall screens, read from across the room. */
+@media (min-width: 1500px) and (min-height: 850px) {
+  .cal-filters { order: 0; flex-basis: auto; margin-right: auto; }
+  .cal-head h1 { margin-right: 14px; }
+  .month { --line-h: 25px; }
+  .month-dow { font-size: 15px; padding: 2px 0; }
+  .mday { padding: 6px 8px; }
+  .mday-num { font-size: 20px; line-height: 24px; }
+  .mday-list { font-size: 16.5px; }
+  .pill { font-size: 17px; }
+  .pill b { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pill small { font-size: 14.5px; }
+  .wday-head b { font-size: 30px; }
+}
 
 /* ------------------------------------------------------------------ settings + forms */
 .form { display: grid; gap: 14px; }
@@ -372,9 +396,11 @@ h1, h2, h3, p { margin: 0; }
   .head { flex-wrap: wrap; }
   .weather-now b { font-size: 30px; }
   .week { grid-template-columns: 1fr; }
-  .wday { min-height: 0; }
-  .mday { min-height: 64px; }
-  .mpill span:last-child { display: none; }
+  .cal-head { gap: 8px; }
+  .cal-head h1 { flex-basis: 100%; }
+  .cal-head .icon-btn { width: 42px; height: 42px; }
+  .month { --line-h: 16px; grid-auto-rows: minmax(64px, 1fr); }
+  .mpill .dot + span { display: none; }
   .ev-time { width: 76px; font-size: 16px; }
   .meals-wrap { grid-template-columns: minmax(0, 1fr); }
   .tiles-3 { grid-template-columns: minmax(0, 1fr); }
