@@ -1,9 +1,9 @@
-import { $, $$, esc, store, fromYmd, dayStart, addDays, today, icon, clock } from './util.js';
-import { S, isNightHour } from './state.js';
+import { $, $$, esc, store, fromYmd, dayStart, addDays, sameDay, today, icon, clock } from './util.js';
+import { HOME, S, homeCalMode, isNightHour } from './state.js';
 import { api } from './api.js';
 import { restore, loadState, refreshAll, loadEvents, loadWeather, loadSports, loadWeekMeals, loadMeals } from './data.js';
 import { findTask, toggleDone, editTodo } from './todos.js';
-import { stepCalendar, showEvent } from './calendar.js';
+import { stepCalendar, showEvent, fitMonth } from './calendar.js';
 import { settingsClick } from './settings.js';
 import { guard } from './lock.js';
 import { redeem } from './stars.js';
@@ -160,15 +160,19 @@ function nightlyReload() {
   fetch('/api/health', { cache: 'no-store' }).then(function (r) { if (r.ok) location.reload(); }, function () {});
 }
 
+function atHome() { return S.view === HOME && S.calMode === homeCalMode() && sameDay(S.calAnchor, clock()); }
+function goHome() {
+  S.calMode = homeCalMode();
+  S.calAnchor = dayStart(clock());
+  go(HOME);
+}
+
 function tick() {
   if (S.locked) return;
   renderClock();
   updateNight();
-  // Wander back to Today after a few idle minutes (not while editing settings or a sheet is open).
-  if (S.view !== 'today' && S.view !== 'settings' && Date.now() - S.lastTouch > 3 * MIN && !$('#sheetLayer').classList.contains('is-on')) {
-    S.calAnchor = dayStart(clock());
-    go('today');
-  }
+  // Wander back home after a few idle minutes (not while editing settings or a sheet is open).
+  if (!atHome() && S.view !== 'settings' && Date.now() - S.lastTouch > 3 * MIN && !$('#sheetLayer').classList.contains('is-on')) goHome();
   if (today() !== lastDay) {
     lastDay = today();
     reloadDue = true;
@@ -186,6 +190,7 @@ function start() {
   sync();
   setInterval(tick, 15 * 1000);
   window.addEventListener('online', sync);
+  window.addEventListener('resize', fitMonth);
   document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastSync > MIN) sync(); });
   // Someone's at the screen: make sure it's current.
   document.addEventListener('pointerdown', function () {

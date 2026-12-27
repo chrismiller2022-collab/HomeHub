@@ -1,4 +1,4 @@
-import { $, esc, ymd, fromYmd, dayStart, addDays, sameDay, DAYS, MONTHS, fmtTime, fmtDur, icon, tint, inkOn, clock, at } from './util.js';
+import { $, $$, esc, ymd, fromYmd, dayStart, addDays, sameDay, DAYS, MONTHS, fmtTime, fmtDur, icon, tint, inkOn, clock, at } from './util.js';
 import { S, person, calendars, calById, evColor, evPeople, avatar, eventsOn, weekStart } from './state.js';
 import { loadEvents } from './data.js';
 import { sheet } from './ui.js';
@@ -69,14 +69,10 @@ function renderCalendar() {
     grid = '<div class="month">';
     for (var k = 0; k < 7; k++) grid += '<div class="month-dow">' + DAYS[addDays(gs, k).getDay()].slice(0, 3) + '</div>';
     for (var j = 0; j < 42; j++) {
-      var md = addDays(gs, j), mon = eventsOn(md), list = mon.allDay.concat(mon.timed);
+      var md = addDays(gs, j);
       if (j === 35 && md.getMonth() !== a.getMonth()) break;
       grid += '<button class="mday' + (md.getMonth() !== a.getMonth() ? ' is-other' : '') + (sameDay(md, clock()) ? ' is-today' : '') + '" data-day="' + ymd(md) + '">' +
-        '<span class="mday-num">' + md.getDate() + '</span>' + list.slice(0, 3).map(function (ev) {
-          var c = evColor(ev);
-          return ev.allDay ? '<span class="mpill mpill--allday" style="--c:' + c + ';color:' + inkOn(c) + '">' + esc(ev.title) + '</span>' :
-            '<span class="mpill"><i class="dot" style="background:' + c + '"></i><span>' + esc(ev.title) + '</span></span>';
-        }).join('') + (list.length > 3 ? '<span class="mmore">+' + (list.length - 3) + ' more</span>' : '') + '</button>';
+        '<span class="mday-num">' + md.getDate() + '</span><span class="mday-list"></span></button>';
     }
     grid += '</div>';
   }
@@ -88,12 +84,33 @@ function renderCalendar() {
   var warn = broken.length ? '<div class="card" style="margin-bottom:14px;color:var(--bad)">Couldn’t load: ' + broken.map(function (s) { return esc(calById(s.id).name) + ' (' + esc(s.error) + ')'; }).join(', ') + '</div>' : '';
   var none = !calendars().length ? '<div class="empty" style="margin-bottom:14px">No calendars yet. Add your Google Calendars in <b>Settings</b>.</div>' : '';
 
-  el.innerHTML = '<div class="cal-head"><h1>' + title + '</h1>' +
+  el.innerHTML = '<div class="cal-head"><h1>' + title + '</h1>' + filters +
     '<div class="seg"><button data-cal-mode="week" class="' + (S.calMode === 'week' ? 'is-on' : '') + '">Week</button><button data-cal-mode="month" class="' + (S.calMode === 'month' ? 'is-on' : '') + '">Month</button></div>' +
     '<button class="icon-btn" data-cal-step="-1" aria-label="Previous">' + icon('left') + '</button>' +
     '<button class="btn btn--sm" data-cal-step="0">Today</button>' +
     '<button class="icon-btn" data-cal-step="1" aria-label="Next">' + icon('right') + '</button></div>' +
-    none + warn + filters + grid;
+    none + warn + grid;
+  fitMonth();
+}
+
+// The month fills the screen, so how many events fit in a day depends on the screen and on how many
+// weeks the month has. Measure one day, then fill them all to match.
+function fitMonth() {
+  var lists = $$('#view-calendar .mday-list');
+  if (!lists.length || !lists[0].clientHeight) return;
+  var fit = Math.max(1, Math.floor(lists[0].clientHeight / parseFloat(getComputedStyle(lists[0]).lineHeight)));
+  lists.forEach(function (box) {
+    var on = eventsOn(fromYmd(box.parentNode.dataset.day)), list = on.allDay.concat(on.timed);
+    var show = list.length > fit ? fit - 1 : list.length;
+    box.innerHTML = list.slice(0, show).map(monthLine).join('') +
+      (list.length > show ? '<span class="mmore">+' + (list.length - show) + ' more</span>' : '');
+  });
+}
+
+function monthLine(ev) {
+  var c = evColor(ev);
+  return ev.allDay ? '<span class="mpill mpill--allday" style="--c:' + c + ';color:' + inkOn(c) + '">' + esc(ev.title) + '</span>' :
+    '<span class="mpill"><i class="dot" style="background:' + c + '"></i><span>' + esc(ev.title) + '</span></span>';
 }
 
 function stepCalendar(n) {
@@ -122,4 +139,4 @@ function showEvent(id) {
     '<div class="sheet-actions"><button class="btn btn--dark" data-close>Close</button></div>');
 }
 
-export { allDayChips, evCard, agenda, pill, renderCalendar, stepCalendar, showEvent };
+export { allDayChips, evCard, agenda, pill, renderCalendar, fitMonth, stepCalendar, showEvent };
