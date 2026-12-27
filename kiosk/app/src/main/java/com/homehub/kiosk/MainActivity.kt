@@ -21,15 +21,18 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
@@ -67,11 +70,18 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var offline: LinearLayout
     private lateinit var offlineDetail: TextView
     private var pageFailed = false
-    private var offlineSince = 0L
+    private var noNetworkSince = 0L
     private var lastReconnect = 0L
     private var lastWifiRestart = 0L
     private var wifiLock: WifiManager.WifiLock? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private val connectivity by lazy { getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager }
     private val wifi by lazy { applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager }
+
+    private var resumed = false
+    private var webGone = false // the WebView has been destroyed; don't touch it
+
+    companion object { private var rendererCrashes = 0 } // outlives recreate()
 
     // ------------------------------------------------------------------ lifecycle
     @SuppressLint("SetJavaScriptEnabled")
@@ -90,8 +100,9 @@ class MainActivity : Activity(), SensorEventListener {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
-            userAgentString = "$userAgentString HomeHubKiosk/1.0"
+            userAgentString = "$userAgentString HomeHubKiosk/1.2"
         }
+        web.webChromeClient = WebChromeClient() // without one, the page's dialogs never appear
         web.addJavascriptInterface(Bridge(), "HomeHubNative")
         web.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
@@ -113,8 +124,14 @@ class MainActivity : Activity(), SensorEventListener {
 
             @android.annotation.TargetApi(26)
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                // The page's renderer crashed (low memory on small frames): start over.
-                recreate()
+                // The page's renderer crashed (low memory on small frames): start over. Waits a little
+                // longer each time, so a page that crashes at once can't become a tight loop.
+                rendererCrashes++
+                val wait = min(60_000L, 2_000L * rendererCrashes)
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
+                webGone = true
+                handler.postDelayed({ recreate() }, wait)
                 return true
             }
         }
@@ -122,6 +139,7 @@ class MainActivity : Activity(), SensorEventListener {
         setContentView(FrameLayout(this).apply { addView(web); addView(offline) })
         holdWifi()
         watchNetwork()
+        handler.post(watchdog)
 
         val fromIntent = intent?.dataString
         if (fromIntent != null) saveUrl(fromIntent)
@@ -131,17 +149,33 @@ class MainActivity : Activity(), SensorEventListener {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intent.dataString?.let { saveUrl(it); web.loadUrl(it) }
+        intent.dataString?.let { saveUrl(it); reload() }
+    }
+
+    // recreate() builds a second activity in the same process, so let go of everything here.
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        sensorManager?.unregisterListener(this)
+        networkCallback?.let { try { connectivity.unregisterNetworkCallback(it) } catch (e: Exception) { } }
+        wifiLock?.let { if (it.isHeld) it.release() }
+        if (!webGone) {
+            (web.parent as? ViewGroup)?.removeView(web)
+            web.destroy()
+            webGone = true
+        }
+        super.onDestroy()
     }
 
     override fun onResume() {
         super.onResume()
+        resumed = true
         hideSystemBars()
         if (autoBrightness) startSensor()
     }
 
     override fun onPause() {
         super.onPause()
+        resumed = false
         sensorManager?.unregisterListener(this)
     }
 
@@ -153,7 +187,7 @@ class MainActivity : Activity(), SensorEventListener {
     // Home and Back stay inside the app; the two-finger hold is the way out.
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (web.canGoBack()) web.goBack()
+        if (!webGone && web.canGoBack()) web.goBack()
     }
 
     @Suppress("DEPRECATION")
@@ -167,13 +201,12 @@ class MainActivity : Activity(), SensorEventListener {
     }
 
     private fun reload() {
-        prefs.getString("url", null)?.let { web.loadUrl(it) }
+        if (!webGone) prefs.getString("url", null)?.let { web.loadUrl(it) }
     }
 
     private fun retryLater() {
         handler.removeCallbacksAndMessages("retry")
-        wifiWatchdog()
-        handler.postAtTime({ reload() }, "retry", android.os.SystemClock.uptimeMillis() + 10_000)
+        handler.postAtTime({ reload() }, "retry", SystemClock.uptimeMillis() + 10_000)
     }
 
     // ------------------------------------------------------------------ offline screen and Wi-Fi watchdog
@@ -208,52 +241,63 @@ class MainActivity : Activity(), SensorEventListener {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
                 addView(button("Try again") { reload() })
-                addView(button("Wi-Fi settings") {
-                    try { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } catch (e: Exception) { Toast.makeText(this@MainActivity, "Wi-Fi settings aren’t available", Toast.LENGTH_LONG).show() }
-                })
+                addView(button("Wi-Fi settings") { openWifi() })
                 addView(button("Restart Wi-Fi") { restartWifi() })
             })
         }
     }
 
+    private fun openWifi() {
+        try { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } catch (e: Exception) { Toast.makeText(this, "Wi-Fi settings aren’t available", Toast.LENGTH_LONG).show() }
+    }
+
     private fun showOffline(show: Boolean) {
         if (show) {
-            if (offlineSince == 0L) offlineSince = System.currentTimeMillis()
             offlineDetail.text = wifiStatus() + "\nTrying again every 10 seconds."
             offline.visibility = View.VISIBLE
         } else {
-            offlineSince = 0L
             offline.visibility = View.GONE
         }
     }
 
     @Suppress("DEPRECATION")
-    private fun wifiStatus(): String {
-        if (!wifi.isWifiEnabled) return "Wi-Fi is turned off. Turning it back on…"
-        val info = wifi.connectionInfo
-        val ssid = info?.ssid?.trim('"')
-        return if (info != null && info.networkId != -1 && ssid != null && ssid != "<unknown ssid>") "Connected to “$ssid”, but the internet isn’t answering."
-        else "Wi-Fi isn’t connected to a network."
+    private fun hasNetwork() = connectivity.activeNetworkInfo?.isConnected == true
+
+    // (Not the network's name: since Android 8 reading that needs the location permission.)
+    private fun wifiStatus(): String = when {
+        !wifi.isWifiEnabled -> "Wi-Fi is turned off. Turning it back on…"
+        hasNetwork() -> "Wi-Fi is connected, but the internet isn’t answering."
+        else -> "Wi-Fi isn’t connected to a network."
     }
 
-    // While offline: nudge Wi-Fi to reconnect after a minute, and switch it off and on every 5 minutes.
+    // Runs all the time, not just on the offline screen: the web app keeps showing its last data when
+    // the network drops, so nothing else would notice. After a minute with no network it asks Wi-Fi to
+    // reconnect, and every 5 minutes it switches Wi-Fi off and on.
+    // Changing Wi-Fi needs targetSdk 28 or lower (build.gradle.kts); newer targets are refused.
+    private val watchdog = object : Runnable {
+        override fun run() {
+            checkWifi()
+            handler.postDelayed(this, 30_000)
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun wifiWatchdog() {
-        val now = System.currentTimeMillis()
-        if (offlineSince == 0L) return
+    private fun checkWifi() {
+        // Not while someone is in Android's settings, perhaps typing the Wi-Fi password.
+        if (hasNetwork() || !resumed) { noNetworkSince = 0L; return }
+        val now = SystemClock.elapsedRealtime() // unlike the wall clock, never jumps when the time syncs
+        if (noNetworkSince == 0L) noNetworkSince = now
+        val down = now - noNetworkSince
         try {
             if (!wifi.isWifiEnabled) { wifi.isWifiEnabled = true; return }
-            if (now - offlineSince > 60_000 && now - lastReconnect > 60_000) {
-                lastReconnect = now
-                wifi.reconnect()
-            }
-            if (now - offlineSince > 5 * 60_000 && now - lastWifiRestart > 5 * 60_000) restartWifi()
+            if (down > 5 * 60_000 && now - lastWifiRestart > 5 * 60_000) restartWifi()
+            else if (down > 60_000 && now - lastReconnect > 60_000) { lastReconnect = now; wifi.reconnect() }
         } catch (e: Exception) { /* not allowed on this device */ }
     }
 
     @Suppress("DEPRECATION")
     private fun restartWifi() {
-        lastWifiRestart = System.currentTimeMillis()
+        lastWifiRestart = SystemClock.elapsedRealtime()
         try {
             wifi.isWifiEnabled = false
             handler.postDelayed({ try { wifi.isWifiEnabled = true } catch (e: Exception) { } }, 3000)
@@ -272,11 +316,13 @@ class MainActivity : Activity(), SensorEventListener {
     private fun watchNetwork() {
         if (Build.VERSION.SDK_INT < 24) return
         try {
-            (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+            val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     handler.postDelayed({ if (offline.visibility == View.VISIBLE) reload() }, 2000)
                 }
-            })
+            }
+            connectivity.registerDefaultNetworkCallback(callback)
+            networkCallback = callback
         } catch (e: Exception) { }
     }
 
@@ -299,7 +345,7 @@ class MainActivity : Activity(), SensorEventListener {
                 val url = input.text.toString().trim()
                 if (url.startsWith("http")) {
                     saveUrl(url)
-                    web.loadUrl(url)
+                    reload()
                 } else {
                     Toast.makeText(this, "That needs to start with https://", Toast.LENGTH_LONG).show()
                     askForUrl(first)
@@ -307,10 +353,11 @@ class MainActivity : Activity(), SensorEventListener {
             }
             .setCancelable(!first)
         if (!first) {
+            // The way out when the frame has lost its Wi-Fi: Android's settings, where Wi-Fi is.
             dialog.setNeutralButton("Exit to Android") { _, _ ->
                 startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-            dialog.setNegativeButton("Reload") { _, _ -> web.reload() }
+            dialog.setNegativeButton("Reload") { _, _ -> reload() }
         }
         dialog.show()
     }
@@ -378,9 +425,15 @@ class MainActivity : Activity(), SensorEventListener {
         }
 
         @JavascriptInterface
+        fun openWifiSettings() = runOnUiThread { openWifi() }
+
+        @JavascriptInterface
+        fun restartWifi() = runOnUiThread { this@MainActivity.restartWifi() }
+
+        @JavascriptInterface
         fun hasLightSensor(): Boolean = lightSensor != null
 
         @JavascriptInterface
-        fun version(): String = "1.0 (Android ${Build.VERSION.RELEASE})"
+        fun version(): String = "1.2 (Android ${Build.VERSION.RELEASE})"
     }
 }

@@ -39,3 +39,12 @@ kiosk APK with `adb install` and make it the home app.
 5. Then (with approval): backup, disable the vendor OTA updater, `adb install homehub-kiosk.apk`
    (GitHub Releases → kiosk-latest), point it at the deployed Home Hub URL with `?key=`, set it as home.
    Home Hub still needs deploying (Supabase + Vercel, see README).
+
+## Update 2026-12-27
+- The frame runs Home Hub (Vercel project `ychomehub`, database on Neon) in the kiosk app. It showed
+  the browser's own error page while offline, so it was probably still on kiosk 1.0: 1.1 and later
+  have their own offline screen.
+- It dropped off Wi-Fi (last regular contact 2026-12-14 07:20 UTC) and never rejoined. Fixed by hand:
+  two-finger hold → Exit to Android → Wi-Fi off and on → restart.
+- To do: install kiosk 1.2 from Releases → kiosk-latest (`adb install -r homehub-kiosk.apk`), which
+  repairs Wi-Fi by itself.

@@ -26,7 +26,7 @@
       <div class="rail-clock" id="railClock"></div>
     </nav>
     <main class="views" id="views">
-      <section class="view" id="view-today"></section>
+      <section class="view is-on" id="view-today"><div class="empty">Connecting…</div></section>
       <section class="view" id="view-calendar"></section>
       <section class="view" id="view-todos"></section>
       <section class="view" id="view-meals"></section>
@@ -38,13 +38,13 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
   <div class="dimmer" id="dimmer"></div>
   <div class="night" id="night"></div>
-  <div class="offline" id="offline">Offline · showing last data</div>
+  <button class="offline" id="offline" data-act="offline">Offline · showing last data</button>
 
   <script>
     // Wall-display self-healing: if the app failed to start (stale page after a deploy, network
     // blip at boot), keep reloading until it does.
     setTimeout(function () { if (!window.HUB_STARTED) location.reload(); }, 15000);
   </script>
-  <script src="/app.js"></script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

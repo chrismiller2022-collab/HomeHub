@@ -214,7 +214,7 @@ h1, h2, h3, p { margin: 0; }
 
 .night { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 1.5s; z-index: 40; }
 .night.is-on { opacity: 0.82; pointer-events: auto; }
-.offline { position: fixed; top: 10px; right: 14px; background: var(--bad); color: #fff; border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; display: none; z-index: 25; }
+.offline { position: fixed; top: 10px; right: 14px; background: var(--bad); color: #fff; border-radius: 999px; padding: 6px 14px; font-size: 14px; font-weight: 600; min-height: 40px; display: none; z-index: 41; }
 .offline.is-on { display: block; }
 
 .key-gate { max-width: 480px; margin: 80px auto; }
